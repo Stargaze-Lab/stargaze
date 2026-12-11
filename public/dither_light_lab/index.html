@@ -9,6 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="./assets/stargaze-symbol.svg">
 <link rel="stylesheet" href="./style.css">
 <script src="./assets/mask-presets.js" defer></script>
+<script src="./export-formats.js" defer></script>
 <script src="./app.js" defer></script>
 </head>
 <body>
@@ -41,14 +42,15 @@
         <span class="drop-hint">Solte o SVG aqui</span>
       </div>
       <div class="transport"><button type="button" id="play" class="play" aria-label="Pausar" title="Pausar"></button><button type="button" id="restart" class="quiet rewind" aria-label="Voltar ao início" title="Voltar ao início"><span aria-hidden="true">|‹</span></button><label class="sr" for="timeline">Fase da animação</label><input id="timeline" type="range" min="0" max="1000" value="160"><output id="phase" for="timeline">16%</output></div>
-      <div class="exports"><label class="check"><input id="transparent" type="checkbox"> PNG transparente</label><div><button type="button" id="png" class="quiet">Baixar PNG</button><button type="button" id="video" class="export-video">Gerar loop</button></div></div>
+      <div class="exports"><label class="check"><input id="transparent" type="checkbox"> PNG transparente</label><div><button type="button" id="png" class="quiet">Baixar PNG</button><button type="button" id="video" class="quiet">Gerar vídeo</button><button type="button" id="gif" class="export-video">Gerar GIF</button></div></div>
       <p id="status" role="status" aria-live="polite"></p>
       <section id="video-result" class="video-result" aria-labelledby="video-title" hidden>
         <div class="video-result-head">
           <div><h2 id="video-title" tabindex="-1">Loop pronto</h2><p id="video-info"></p></div>
           <a id="save-video" class="primary" download>Baixar vídeo</a>
         </div>
-        <video id="video-preview" aria-label="Prévia do loop exportado" controls loop muted playsinline preload="metadata"></video>
+        <video id="video-preview" aria-label="Prévia do vídeo exportado" controls loop muted playsinline preload="metadata" hidden></video>
+        <img id="gif-preview" alt="Prévia do GIF com fundo transparente" hidden>
       </section>
     </section>
     <aside class="inspector panel" aria-label="Controles do efeito">
@@ -60,10 +62,9 @@
       <section id="pattern" class="settings" role="tabpanel" aria-labelledby="tab-pattern">
         <h2>Padrão</h2>
         <div class="patterns" aria-label="Tipo de padrão">
-          <button type="button" data-pattern="halftone" aria-pressed="true"><span class="tile dots" aria-hidden="true"></span> Pontos</button>
-          <button type="button" data-pattern="bayer" aria-pressed="false"><span class="tile pixels" aria-hidden="true"></span> Bayer</button>
+          <button type="button" data-pattern="halftone" aria-pressed="false"><span class="tile dots" aria-hidden="true"></span> Pontos</button>
+          <button type="button" data-pattern="bayer" aria-pressed="true"><span class="tile pixels" aria-hidden="true"></span> Bayer</button>
           <button type="button" data-pattern="noise" aria-pressed="false"><span class="tile noise" aria-hidden="true"></span> Ruído</button>
-          <button type="button" data-pattern="diamond" aria-pressed="false"><span class="tile diamonds" aria-hidden="true"></span> Losangos</button>
           <button type="button" data-pattern="lines" aria-pressed="false"><span class="tile lines" aria-hidden="true"></span> Linhas</button>
           <button type="button" data-pattern="cross" aria-pressed="false"><span class="tile crosses" aria-hidden="true"></span> Cruzes</button>
         </div>

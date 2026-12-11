@@ -4,9 +4,9 @@ const byId = (id) => document.getElementById(id);
 const palette = { background: "#070619", dark: "#070619", bright: "#f4f2ff" };
 const defaults = {
   ...palette,
-  pattern: "halftone", cell: 11, scale: 100, angle: 35, matrix: 4, jitter: 5,
-  light: "spot", width: 47, softness: 75, intensity: 118, ambient: 0, contrast: 112,
-  motion: "orbit", direction: -36, amplitude: 53, duration: 5, x: 50, y: 50,
+  pattern: "bayer", cell: 4, scale: 100, angle: 35, matrix: 8, jitter: 0,
+  light: "spot", width: 85, softness: 78, intensity: 118, ambient: 0, contrast: 82,
+  motion: "orbit", direction: -36, amplitude: 38, duration: 10.4, x: 50, y: 50,
   format: "square", maskScale: 82, maskAngle: 0, invert: false
 };
 const specs = {
@@ -71,7 +71,7 @@ let importVersion = 0;
 let phase = .16;
 let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastTime = 0;
-let frameTime = 0;
+let previewFrame = -1;
 let dirty = true;
 let pointer = null;
 let exporting = false;
@@ -105,8 +105,11 @@ function refreshControls() {
   byId("control-amplitude").hidden = !["sweep", "orbit", "pulse"].includes(state.motion);
   byId("control-duration").hidden = ["fixed", "pointer"].includes(state.motion);
   byId("control-direction").hidden = state.light === "spot" && !["sweep", "orbit"].includes(state.motion);
-  byId("video").disabled = maskPending || !image || exporting || ["fixed", "pointer"].includes(state.motion);
-  byId("png").disabled = maskPending || !image || exporting;
+  const unavailable = maskPending || !image || exporting;
+  for (const id of ["video", "gif"]) {
+    byId(id).disabled = unavailable || ["fixed", "pointer"].includes(state.motion);
+  }
+  byId("png").disabled = unavailable;
 }
 
 function setFormat() {
@@ -264,14 +267,6 @@ const halftoneMarks = {
     path.moveTo(x + radius, y);
     path.arc(x, y, radius, 0, Math.PI * 2);
   },
-  diamond(path, x, y, cell, scale, coverage) {
-    const radius = Math.sqrt(coverage / 2) * cell * scale;
-    path.moveTo(x + radius, y);
-    path.lineTo(x, y + radius);
-    path.lineTo(x - radius, y);
-    path.lineTo(x, y - radius);
-    path.closePath();
-  },
   lines(path, x, y, cell, scale, coverage) {
     const thickness = cell * scale * coverage;
     path.rect(x - cell / 2, y - thickness / 2, cell + .25, thickness);
@@ -369,11 +364,13 @@ function frame(now) {
   lastTime = now;
   const animated = playing && !exporting && !["fixed", "pointer"].includes(state.motion);
   if (animated) phase = (phase + elapsed / (state.duration * 1000)) % 1;
-  if (!exporting && (dirty || (animated && now - frameTime > 30))) {
-    draw(context, phase, state);
+  const total = Math.round(state.duration * LOOP_FPS);
+  const index = Math.floor(phase * total);
+  if (!exporting && (dirty || (animated && index !== previewFrame))) {
+    draw(context, animated ? index / total : phase, state);
     byId("timeline").value = Math.round(phase * 1000);
     byId("phase").value = `${Math.round(phase * 100)}%`;
-    frameTime = now;
+    previewFrame = index;
     dirty = false;
   }
   requestAnimationFrame(frame);
@@ -406,85 +403,187 @@ function exportPng() {
   }, "image/png");
 }
 
-function showVideo(blob, duration) {
-  const extension = blob.type.includes("mp4") ? "mp4" : "webm";
+function showLoop(blob, duration, fixedRate) {
+  const gif = blob.type === "image/gif";
+  const extension = gif ? "gif" : blob.type.includes("mp4") ? "mp4" : "webm";
   const link = byId("save-video");
-  const preview = byId("video-preview");
+  const video = byId("video-preview");
+  const image = byId("gif-preview");
   const previousUrl = videoUrl;
   videoUrl = URL.createObjectURL(blob);
   link.href = videoUrl;
   link.download = exportName(extension);
   link.textContent = `Baixar ${extension.toUpperCase()}`;
-  preview.src = videoUrl;
+  image.hidden = !gif;
+  video.hidden = gif;
+  if (gif) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    image.src = videoUrl;
+  } else {
+    image.removeAttribute("src");
+    video.src = videoUrl;
+  }
   if (previousUrl) URL.revokeObjectURL(previousUrl);
 
-  byId("video-info").textContent = `${link.download} · ${duration.toLocaleString("pt-BR")} s`;
+  const seconds = duration.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const rate = fixedRate ? `${LOOP_FPS} fps` : `até ${LOOP_FPS} fps`;
+  const transparency = gif ? " · Fundo transparente" : "";
+  byId("video-info").textContent = `${link.download} · ${seconds} s · ${rate}${transparency}`;
   byId("video-result").hidden = false;
 }
 
-async function exportVideo() {
-  if (!image || exporting) return;
-  if (!canvas.captureStream || !window.MediaRecorder) {
-    status("A exportação de vídeo está indisponível neste navegador.");
-    return;
+const yieldToPage = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+async function renderLoopFrames(total, render) {
+  for (let index = 0; index < total; index++) {
+    await render(index);
+    if (index % 5 === 0) {
+      status(`Gerando loop… ${Math.round((index + 1) * 100 / total)}%`);
+      await yieldToPage();
+    }
   }
-  exporting = true;
-  byId("drop").closest(".workspace").setAttribute("inert", "");
-  for (const button of [byId("upload"), byId("reset")]) button.disabled = true;
-  byId("video").textContent = "Gravando…";
-  status("Gravando um ciclo. Mantenha esta aba aberta.");
-  const options = { ...state };
-  const output = document.createElement("canvas");
-  output.width = canvas.width;
-  output.height = canvas.height;
-  const outputContext = output.getContext("2d");
-  const duration = options.duration * 1000;
-  let stream;
-  let videoReady = false;
+}
+
+async function encodeGif(output, options, total) {
+  const target = output.getContext("2d", { willReadFrequently: true });
+  const { width, height } = output;
+  const gif = createTransparentGif(width, height, options);
+  await renderLoopFrames(total, (index) => {
+    draw(target, index / total, options, true);
+    gif.addFrame(target.getImageData(0, 0, width, height).data);
+  });
+  return gif.finish();
+}
+
+async function encodeVideo(output, options, total) {
+  if (!window.VideoEncoder || !window.VideoFrame) return null;
+  const settings = {
+    codec: "vp8", width: output.width, height: output.height,
+    framerate: LOOP_FPS, bitrate: 5000000, latencyMode: "realtime"
+  };
+  const support = await VideoEncoder.isConfigSupported(settings);
+  if (!support.supported) return null;
+
+  const target = output.getContext("2d");
+  const frames = [];
+  let failure;
+  const encoder = new VideoEncoder({
+    output(chunk) {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      frames.push({ timestamp: chunk.timestamp / 1000, key: chunk.type === "key", data });
+    },
+    error(error) { failure = error; }
+  });
   try {
-    draw(outputContext, 0, options);
-    stream = output.captureStream(30);
+    encoder.configure(settings);
+    await renderLoopFrames(total, async (index) => {
+      if (failure) throw failure;
+      draw(target, index / total, options);
+      const frame = new VideoFrame(output, { timestamp: index * FRAME_MS * 1000, duration: FRAME_MS * 1000 });
+      try {
+        encoder.encode(frame, { keyFrame: index % LOOP_FPS === 0 });
+      } finally {
+        frame.close();
+      }
+      if (encoder.encodeQueueSize >= 6) await encoder.flush();
+    });
+    await encoder.flush();
+    if (failure) throw failure;
+    if (frames.length !== total) return null;
+    frames.sort((a, b) => a.timestamp - b.timestamp);
+    return createWebm(output.width, output.height, frames);
+  } finally {
+    if (encoder.state !== "closed") encoder.close();
+  }
+}
+
+async function recordVideo(output, options, total) {
+  if (!output.captureStream || !window.MediaRecorder) {
+    throw new Error("Vídeo indisponível neste navegador. Use a exportação em GIF.");
+  }
+  status("Gravando vídeo. Mantenha esta aba aberta.");
+  const target = output.getContext("2d");
+  draw(target, 0, options);
+  const stream = output.captureStream(LOOP_FPS);
+  try {
     const type = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/mp4"].find(
       (format) => MediaRecorder.isTypeSupported(format)
     );
     const recorder = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
     const pieces = [];
-    const blob = await new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       recorder.ondataavailable = (event) => { if (event.data.size) pieces.push(event.data); };
-      recorder.onstop = () => {
-        const mimeType = pieces[0]?.type || recorder.mimeType;
-        resolve(new Blob(pieces, { type: mimeType }));
-      };
+      recorder.onstop = () => resolve(new Blob(pieces, { type: pieces[0]?.type || recorder.mimeType }));
       recorder.onerror = () => reject(new Error("A gravação foi interrompida pelo navegador."));
       recorder.start();
       const start = performance.now();
+      let last = 0;
       const recordFrame = (now) => {
         if (recorder.state !== "recording") return;
-        const elapsed = now - start;
-        if (elapsed >= duration) {
+        const index = Math.floor((now - start) / FRAME_MS);
+        if (index >= total) {
           recorder.stop();
           return;
         }
-        draw(outputContext, elapsed / duration, options);
+        if (index > last) {
+          draw(target, index / total, options);
+          last = index;
+        }
         requestAnimationFrame(recordFrame);
       };
       requestAnimationFrame(recordFrame);
     });
-    if (!blob.size) throw new Error("O vídeo ficou vazio. Tente exportar novamente.");
-    showVideo(blob, options.duration);
-    videoReady = true;
+  } finally {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+}
+
+async function exportLoop(format) {
+  if (!image || exporting || maskPending) return;
+  exporting = true;
+  const workspace = byId("drop").closest(".workspace");
+  workspace.inert = true;
+  for (const id of ["upload", "reset"]) byId(id).disabled = true;
+  status("Preparando o loop…");
+
+  const options = { ...state };
+  const total = Math.round(options.duration * LOOP_FPS);
+  const output = document.createElement("canvas");
+  output.width = canvas.width;
+  output.height = canvas.height;
+  let ready = false;
+  try {
+    let fixedRate = true;
+    let blob;
+    if (format === "gif") {
+      blob = await encodeGif(output, options, total);
+    } else {
+      try {
+        blob = await encodeVideo(output, options, total);
+      } catch {
+        // Retain video export where frame-by-frame encoding is unavailable.
+      }
+      if (!blob) {
+        fixedRate = false;
+        blob = await recordVideo(output, options, total);
+      }
+    }
+    if (!blob.size) throw new Error("O arquivo ficou vazio. Tente exportar novamente.");
+    showLoop(blob, total / LOOP_FPS, fixedRate);
+    ready = true;
     status("");
   } catch (error) {
-    status(error.message || "Não foi possível gerar o vídeo.");
+    status(error.message || "Não foi possível exportar o loop.");
   } finally {
-    stream?.getTracks().forEach((track) => track.stop());
     exporting = false;
-    byId("drop").closest(".workspace").removeAttribute("inert");
-    for (const button of [byId("upload"), byId("reset")]) button.disabled = false;
-    byId("video").textContent = "Gerar loop";
+    workspace.inert = false;
+    for (const id of ["upload", "reset"]) byId(id).disabled = false;
     refreshControls();
     dirty = true;
-    if (videoReady) byId("video-title").focus();
+    if (ready) byId("video-title").focus();
   }
 }
 
@@ -609,7 +708,8 @@ byId("reset").addEventListener("click", () => {
   status("Parâmetros restaurados.");
 });
 byId("png").addEventListener("click", exportPng);
-byId("video").addEventListener("click", exportVideo);
+byId("video").addEventListener("click", () => exportLoop("video"));
+byId("gif").addEventListener("click", () => exportLoop("gif"));
 
 setFormat();
 refreshControls();

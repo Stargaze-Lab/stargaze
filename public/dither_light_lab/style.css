@@ -86,7 +86,6 @@ output, .hex { font: 13px var(--mono); color: var(--accent); text-align: right; 
 .dots { background: radial-gradient(circle, currentColor 1px, transparent 2px) 0 0 / 8px 8px, radial-gradient(circle, currentColor 2px, transparent 3px) 4px 4px / 8px 8px; }
 .pixels { background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / 8px 8px; }
 .noise { background: radial-gradient(currentColor 1px, transparent 1.5px) 2px 1px / 9px 11px, radial-gradient(currentColor 1px, transparent 2px) 0 4px / 13px 7px; }
-.diamonds { background: conic-gradient(from 45deg, currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) center / 11px 11px; }
 .lines { background: repeating-linear-gradient(145deg, transparent 0 4px, currentColor 4px 6px, transparent 6px 9px); }
 .crosses { background: linear-gradient(currentColor, currentColor) center / 62% 27% no-repeat, linear-gradient(currentColor, currentColor) center / 17% 76% no-repeat; width: 26px; margin-inline: auto; }
 .controls { display: grid; gap: 11px; margin-top: 13px; }
@@ -108,7 +107,7 @@ summary { font-size: 14px; font-weight: 600; }
 .video-result h2 { font-size: 16px; margin: 0; }
 .video-result p { margin: 3px 0 0; font: 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
 .video-result a { border-radius: 6px; text-decoration: none; }
-.video-result video { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 6px; background: var(--bg); }
+.video-result video, .video-result img { display: block; max-width: 100%; max-height: 320px; margin: 0 auto; border-radius: 6px; background: var(--bg); }
 .sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 830px) {
   .workspace { grid-template-columns: minmax(0, 1fr) 276px; gap: 9px; }
@@ -124,3 +123,8 @@ summary { font-size: 14px; font-weight: 600; }
   #artboard { width: min(89%, calc((min(110vw, 470px) - 26px) * var(--ratio))); }
   .settings[role="tabpanel"] { min-height: unset; }
 }
+
+#gif-preview {
+  background: repeating-conic-gradient(#b9b9c4 0 25%, #e3e2e9 0 50%) 0 0 / 16px 16px;
+}
+.exports > div { flex-wrap: wrap; }
