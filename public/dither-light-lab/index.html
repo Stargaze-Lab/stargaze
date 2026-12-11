@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070619">
+<meta name="description" content="Editor de luz animada e dithering com máscara SVG.">
+<title>Dither Light Lab — Stargaze</title>
+<link rel="icon" type="image/svg+xml" href="./assets/stargaze-symbol.svg">
+<link rel="stylesheet" href="./style.css">
+<script src="./assets/mask-presets.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="brand"><svg class="logo" aria-hidden="true" width="70" height="70" viewBox="0 0 70 70" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M36.922 19.775C38.479 20.813 37.2463 18.4262 36.4827 20.1655C35.9087 21.4729 39.5996 19.5553 37.1417 19.5553" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M21.1061 38.2263C20.6595 40.4591 21.8589 38.6901 20.325 38.6901C18.5934 38.6901 19.1302 40.1595 20.4471 40.4229" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50.9803 35.3707C52.2854 35.3707 50.1091 35.1629 50.48 35.8222C51.0232 36.788 53.388 36.6449 51.8589 35.3707" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32.7493 39.3244C34.6618 38.6869 31.7299 38.8382 33.1886 39.3244" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39.119 35.1509C39.4687 34.4515 38.805 34.9535 38.5943 35.2485C38.5343 35.3325 40.6618 34.208 38.8993 34.7116" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M35.3821 54.0415C36.0104 54.6698 36.2607 54.2169 36.2607 53.5168C36.2607 53.2437 36.1975 54.0854 36.3095 54.3344C36.4167 54.5725 36.605 53.6394 36.6024 53.5778C36.5825 53.0992 36.156 53.2107 35.8214 53.1629" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.75317 4.60524V65.4778" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.83911 4.31666H65.8926" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M65.9172 4.61842V65.6835" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.89771 65.6287L65.3961 65.6287" stroke="#E7BD6D" stroke-width="1.73009" stroke-linecap="round" stroke-linejoin="round"/>
+</svg> STARGAZE <span class="brand-divider"></span> <span class="muted">LAB</span></div>
+  <button type="button" id="reset" class="quiet">↺ <span>Restaurar padrões</span></button>
+</header>
+<main>
+  <div class="heading">
+    <div><h1>Dither Light Lab<span>.</span></h1><p>Use luz e dither para revelar a forma de um SVG.</p></div>
+    <div class="heading-actions"><button type="button" id="upload" class="primary"><span class="upload-icon" aria-hidden="true"></span> Importar SVG</button><input id="file" type="file" accept=".svg,image/svg+xml" hidden></div>
+  </div>
+  <div class="workspace">
+    <section class="preview panel" id="drop" aria-label="Prévia da animação">
+      <div class="preview-head"><label class="mask-picker">Máscara <span class="format-label"><select id="mask-preset"><option value="upload" hidden>SVG importado</option></select></span></label><label class="format-label"><span class="sr">Formato da prévia</span><select data-key="format"><option value="square">1:1</option><option value="wide">16:9</option><option value="portrait">9:16</option></select></label></div>
+      <div class="stage" id="stage">
+        <div id="artboard"><canvas id="canvas" width="720" height="720" aria-label="Dither animado na máscara SVG"></canvas></div>
+        <span class="corner top-left" aria-hidden="true"></span><span class="corner top-right" aria-hidden="true"></span><span class="corner bottom-left" aria-hidden="true"></span><span class="corner bottom-right" aria-hidden="true"></span>
+        <span class="drop-hint">Solte o SVG aqui</span>
+      </div>
+      <div class="transport"><button type="button" id="play" class="play" aria-label="Pausar" title="Pausar"></button><button type="button" id="restart" class="quiet rewind" aria-label="Voltar ao início" title="Voltar ao início"><span aria-hidden="true">|‹</span></button><label class="sr" for="timeline">Fase da animação</label><input id="timeline" type="range" min="0" max="1000" value="160"><output id="phase" for="timeline">16%</output></div>
+      <div class="exports"><label class="check"><input id="transparent" type="checkbox"> PNG transparente</label><div><button type="button" id="png" class="quiet">Baixar PNG</button><button type="button" id="video" class="export-video">Gerar loop</button></div></div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="video-result" class="video-result" aria-labelledby="video-title" hidden>
+        <div class="video-result-head">
+          <div><h2 id="video-title" tabindex="-1">Loop pronto</h2><p id="video-info"></p></div>
+          <a id="save-video" class="primary" download>Baixar vídeo</a>
+        </div>
+        <video id="video-preview" aria-label="Prévia do loop exportado" controls loop muted playsinline preload="metadata"></video>
+      </section>
+    </section>
+    <aside class="inspector panel" aria-label="Controles do efeito">
+      <div class="tabs" role="tablist" aria-label="Grupos de controles">
+        <button type="button" id="tab-pattern" role="tab" aria-selected="true" aria-controls="pattern">Padrão</button>
+        <button type="button" id="tab-light" role="tab" aria-selected="false" aria-controls="light" tabindex="-1">Luz</button>
+        <button type="button" id="tab-motion" role="tab" aria-selected="false" aria-controls="motion" tabindex="-1">Movimento</button>
+      </div>
+      <section id="pattern" class="settings" role="tabpanel" aria-labelledby="tab-pattern">
+        <h2>Padrão</h2>
+        <div class="patterns" aria-label="Tipo de padrão">
+          <button type="button" data-pattern="halftone" aria-pressed="true"><span class="tile dots" aria-hidden="true"></span> Pontos</button>
+          <button type="button" data-pattern="bayer" aria-pressed="false"><span class="tile pixels" aria-hidden="true"></span> Bayer</button>
+          <button type="button" data-pattern="noise" aria-pressed="false"><span class="tile noise" aria-hidden="true"></span> Ruído</button>
+          <button type="button" data-pattern="diamond" aria-pressed="false"><span class="tile diamonds" aria-hidden="true"></span> Losangos</button>
+          <button type="button" data-pattern="lines" aria-pressed="false"><span class="tile lines" aria-hidden="true"></span> Linhas</button>
+          <button type="button" data-pattern="cross" aria-pressed="false"><span class="tile crosses" aria-hidden="true"></span> Cruzes</button>
+        </div>
+        <div id="pattern-controls" class="controls"></div>
+      </section>
+      <section id="light" class="settings" role="tabpanel" aria-labelledby="tab-light" hidden>
+        <h2>Luz</h2>
+        <label class="select-row">Forma da luz<select data-key="light"><option value="spot">Foco circular</option><option value="band">Faixa</option><option value="edge">Gradiente</option></select></label>
+        <div id="light-controls" class="controls"></div>
+      </section>
+      <section id="motion" class="settings" role="tabpanel" aria-labelledby="tab-motion" hidden>
+        <h2>Movimento</h2>
+        <label class="select-row">Trajetória<select data-key="motion"><option value="sweep">Vai e volta</option><option value="orbit">Órbita</option><option value="pulse">Pulso</option><option value="pointer">Seguir cursor</option><option value="fixed">Estático</option></select></label>
+        <div id="motion-controls" class="controls"></div>
+      </section>
+      <section class="settings colors">
+        <div class="section-head"><h2>Paleta</h2><button type="button" id="palette" class="quiet" title="Restaurar a paleta do ASCII Object Lab">ASCII Lab</button></div>
+        <div id="color-controls"></div>
+      </section>
+      <details class="settings mask">
+        <summary>Máscara SVG</summary>
+        <div id="mask-controls" class="controls"></div>
+        <label class="check"><input type="checkbox" data-key="invert"> Inverter máscara</label>
+      </details>
+    </aside>
+  </div>
+</main>
+</body>
+</html>
