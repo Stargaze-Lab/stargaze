@@ -7,7 +7,7 @@ const defaults = {
   pattern: "bayer", cell: 4, scale: 100, angle: 35, matrix: 8, jitter: 0,
   light: "spot", width: 85, softness: 78, intensity: 118, ambient: 0, contrast: 82,
   motion: "orbit", direction: -36, amplitude: 38, duration: 10.4, x: 50, y: 50,
-  format: "square", maskScale: 82, maskAngle: 0, invert: false
+  format: "square", maskScale: 50, maskAngle: 0, invert: false
 };
 const specs = {
   pattern: [
@@ -83,6 +83,7 @@ const smooth = (value) => {
 };
 const radians = (angle) => angle * Math.PI / 180;
 const status = (message) => { byId("status").textContent = message; };
+const gridSpacing = ({ pattern, cell }) => (pattern === "lines" || pattern === "cross") ? cell * 2 : cell;
 
 function refreshControls() {
   for (const element of document.querySelectorAll("[data-key]")) {
@@ -91,7 +92,8 @@ function refreshControls() {
     else element.value = element.dataset.key === "matrix" ? [2, 4, 8].indexOf(value) : value;
     if (element.type === "range") {
       const output = element.labels[0].querySelector("output");
-      output.value = element.dataset.key === "matrix" ? `${value} × ${value}` : `${value}${element.dataset.unit}`;
+      const displayed = element.dataset.key === "cell" ? gridSpacing(state) : value;
+      output.value = element.dataset.key === "matrix" ? `${value} × ${value}` : `${displayed}${element.dataset.unit}`;
       element.setAttribute("aria-valuetext", output.value);
     }
     if (element.type === "color") element.labels[0].querySelector(".hex").textContent = value.toUpperCase();
@@ -175,6 +177,7 @@ async function importMask(id, filename, source) {
         uploadOption.hidden = false;
       }
       maskPicker.value = id;
+      state.maskScale = defaults.maskScale;
       redrawMask();
       status(id === "upload" ? "Máscara importada." : "");
     } finally {
@@ -285,7 +288,7 @@ function draw(target, time, options, transparent = false, cursor = pointer) {
   if (width !== layer.width || height !== layer.height) return;
   const drawMark = halftoneMarks[options.pattern];
   const thresholdPattern = options.pattern === "bayer";
-  const cell = options.cell;
+  const cell = gridSpacing(options);
   const scale = options.scale / 100;
   const variation = options.jitter / 100;
   const angle = radians(options.angle);
@@ -403,7 +406,7 @@ function exportPng() {
   }, "image/png");
 }
 
-function showLoop(blob, duration, fixedRate) {
+function showLoop(blob, duration, fixedRate, transparentGif) {
   const gif = blob.type === "image/gif";
   const extension = gif ? "gif" : blob.type.includes("mp4") ? "mp4" : "webm";
   const link = byId("save-video");
@@ -420,6 +423,8 @@ function showLoop(blob, duration, fixedRate) {
     video.pause();
     video.removeAttribute("src");
     video.load();
+    image.alt = transparentGif ? "Prévia do GIF com fundo transparente" : "Prévia do GIF com fundo";
+    image.classList.toggle("transparent", transparentGif);
     image.src = videoUrl;
   } else {
     image.removeAttribute("src");
@@ -429,7 +434,7 @@ function showLoop(blob, duration, fixedRate) {
 
   const seconds = duration.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
   const rate = fixedRate ? `${LOOP_FPS} fps` : `até ${LOOP_FPS} fps`;
-  const transparency = gif ? " · Fundo transparente" : "";
+  const transparency = gif ? (transparentGif ? " · Sem fundo" : " · Com fundo") : "";
   byId("video-info").textContent = `${link.download} · ${seconds} s · ${rate}${transparency}`;
   byId("video-result").hidden = false;
 }
@@ -446,10 +451,10 @@ async function renderLoopFrames(total, render) {
   }
 }
 
-async function encodeGif(output, options, total) {
+async function encodeGif(output, options, total, transparent) {
   const target = output.getContext("2d", { willReadFrequently: true });
   const { width, height } = output;
-  const gif = createTransparentGif(width, height, options);
+  const gif = createGif(width, height, options, transparent);
   await renderLoopFrames(total, (index) => {
     draw(target, index / total, options, true);
     gif.addFrame(target.getImageData(0, 0, width, height).data);
@@ -551,6 +556,7 @@ async function exportLoop(format) {
 
   const options = { ...state };
   const total = Math.round(options.duration * LOOP_FPS);
+  const transparentGif = byId("gif-transparent").checked;
   const output = document.createElement("canvas");
   output.width = canvas.width;
   output.height = canvas.height;
@@ -559,7 +565,7 @@ async function exportLoop(format) {
     let fixedRate = true;
     let blob;
     if (format === "gif") {
-      blob = await encodeGif(output, options, total);
+      blob = await encodeGif(output, options, total, transparentGif);
     } else {
       try {
         blob = await encodeVideo(output, options, total);
@@ -572,7 +578,7 @@ async function exportLoop(format) {
       }
     }
     if (!blob.size) throw new Error("O arquivo ficou vazio. Tente exportar novamente.");
-    showLoop(blob, total / LOOP_FPS, fixedRate);
+    showLoop(blob, total / LOOP_FPS, fixedRate, transparentGif);
     ready = true;
     status("");
   } catch (error) {

@@ -42,7 +42,10 @@
         <span class="drop-hint">Solte o SVG aqui</span>
       </div>
       <div class="transport"><button type="button" id="play" class="play" aria-label="Pausar" title="Pausar"></button><button type="button" id="restart" class="quiet rewind" aria-label="Voltar ao início" title="Voltar ao início"><span aria-hidden="true">|‹</span></button><label class="sr" for="timeline">Fase da animação</label><input id="timeline" type="range" min="0" max="1000" value="160"><output id="phase" for="timeline">16%</output></div>
-      <div class="exports"><label class="check"><input id="transparent" type="checkbox"> PNG transparente</label><div><button type="button" id="png" class="quiet">Baixar PNG</button><button type="button" id="video" class="quiet">Gerar vídeo</button><button type="button" id="gif" class="export-video">Gerar GIF</button></div></div>
+      <div class="exports"><div class="export-options">
+        <label class="check"><input id="transparent" type="checkbox"> PNG sem fundo</label>
+        <label class="check"><input id="gif-transparent" type="checkbox" checked> GIF sem fundo</label>
+      </div><div><button type="button" id="png" class="quiet">Baixar PNG</button><button type="button" id="video" class="quiet">Gerar vídeo</button><button type="button" id="gif" class="export-video">Gerar GIF</button></div></div>
       <p id="status" role="status" aria-live="polite"></p>
       <section id="video-result" class="video-result" aria-labelledby="video-title" hidden>
         <div class="video-result-head">

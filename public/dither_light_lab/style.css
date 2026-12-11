@@ -124,7 +124,8 @@ summary { font-size: 14px; font-weight: 600; }
   .settings[role="tabpanel"] { min-height: unset; }
 }
 
-#gif-preview {
+#gif-preview.transparent {
   background: repeating-conic-gradient(#b9b9c4 0 25%, #e3e2e9 0 50%) 0 0 / 16px 16px;
 }
 .exports > div { flex-wrap: wrap; }
+.exports .export-options { column-gap: 14px; }

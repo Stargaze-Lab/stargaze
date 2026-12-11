@@ -3,14 +3,28 @@
 const LOOP_FPS = 25;
 const FRAME_MS = 1000 / LOOP_FPS;
 
-function gifPalette(dark, bright) {
+function gifPalette({ dark, bright, background }, transparent) {
   const rgb = (hex) => hex.slice(1).match(/../g).map((pair) => parseInt(pair, 16));
   const low = rgb(dark);
   const change = rgb(bright).map((channel, index) => channel - low[index]);
-  const entries = new Uint8Array(64 * 3);
+  const entries = new Uint8Array((transparent ? 64 : 128) * 3);
+  const bg = rgb(background);
+  entries.set(bg);
   for (let index = 1; index < 64; index++) {
     for (let channel = 0; channel < 3; channel++) {
       entries[index * 3 + channel] = Math.round(low[channel] + change[channel] * (index - 1) / 62);
+    }
+  }
+  if (!transparent) {
+    // Reserve a second color ramp for antialiased edges mixed with the background.
+    for (let opacity = 1; opacity <= 8; opacity++) {
+      for (let shade = 0; shade < 8; shade++) {
+        const index = 64 + (opacity - 1) * 8 + shade;
+        for (let channel = 0; channel < 3; channel++) {
+          const color = low[channel] + change[channel] * shade / 7;
+          entries[index * 3 + channel] = Math.round(bg[channel] + (color - bg[channel]) * opacity / 9);
+        }
+      }
     }
   }
   const span = change.reduce((sum, value) => sum + value ** 2, 0);
@@ -19,11 +33,11 @@ function gifPalette(dark, bright) {
   return { entries, red, green, blue, origin };
 }
 
-function gifLzw(pixels, dictionary) {
-  const clear = 64;
-  const end = 65;
-  let next = 66;
-  let bits = 7;
+function gifLzw(pixels, dictionary, minimumBits) {
+  const clear = 1 << minimumBits;
+  const end = clear + 1;
+  let next = end + 1;
+  let bits = minimumBits + 1;
   let buffer = 0;
   let remaining = 0;
   let length = 0;
@@ -43,7 +57,7 @@ function gifLzw(pixels, dictionary) {
   let prefix = pixels[0];
   for (let index = 1; index < pixels.length; index++) {
     const pixel = pixels[index];
-    const pair = prefix * 64 + pixel;
+    const pair = (prefix << minimumBits) + pixel;
     const entry = dictionary[pair];
     if (entry) {
       prefix = entry;
@@ -53,8 +67,8 @@ function gifLzw(pixels, dictionary) {
     if (next === 4096) {
       emit(clear);
       dictionary.fill(0);
-      next = 66;
-      bits = 7;
+      next = end + 1;
+      bits = minimumBits + 1;
     } else {
       if (next === (1 << bits)) bits++;
       dictionary[pair] = next++;
@@ -77,35 +91,42 @@ function gifLzw(pixels, dictionary) {
   return blocks;
 }
 
-function createTransparentGif(width, height, options) {
+function createGif(width, height, options, transparent) {
   const bytes = (...values) => Uint8Array.of(...values);
   const short = (value) => [value & 255, value >>> 8];
-  const { entries, red, green, blue, origin } = gifPalette(options.dark, options.bright);
+  const minimumBits = transparent ? 6 : 7;
+  const { entries, red, green, blue, origin } = gifPalette(options, transparent);
   const encoder = new TextEncoder();
   const parts = [
     encoder.encode("GIF89a"),
-    bytes(...short(width), ...short(height), 0xf5, 0, 0),
+    bytes(...short(width), ...short(height), 0xf0 | (minimumBits - 1), 0, 0),
     entries,
     bytes(0x21, 0xff, 11),
     encoder.encode("NETSCAPE2.0"),
     bytes(3, 1, 0, 0, 0)
   ];
   const pixels = new Uint8Array(width * height);
-  const dictionary = new Uint16Array(4096 * 64);
-  // Clear to the transparent color before the next full frame.
-  const control = bytes(0x21, 0xf9, 4, 0x09, ...short(FRAME_MS / 10), 0, 0);
-  const descriptor = bytes(0x2c, 0, 0, 0, 0, ...short(width), ...short(height), 0, 6);
+  const dictionary = new Uint16Array(4096 << minimumBits);
+  // Clear transparent frames before drawing the next frame. Opaque frames cover the canvas.
+  const flags = transparent ? 0x09 : 0x04;
+  const control = bytes(0x21, 0xf9, 4, flags, ...short(FRAME_MS / 10), 0, 0);
+  const descriptor = bytes(0x2c, 0, 0, 0, 0, ...short(width), ...short(height), 0, minimumBits);
   return {
     addFrame(rgba) {
       for (let index = 0, offset = 0; index < pixels.length; index++, offset += 4) {
-        if (rgba[offset + 3] < 128) {
+        const alpha = rgba[offset + 3];
+        const opacity = transparent ? (alpha >= 128 ? 9 : 0) : Math.round(alpha * 9 / 255);
+        if (opacity === 0) {
           pixels[index] = 0;
           continue;
         }
         const level = rgba[offset] * red + rgba[offset + 1] * green + rgba[offset + 2] * blue - origin;
-        pixels[index] = 1 + Math.min(62, Math.max(0, Math.round(level)));
+        const shade = Math.min(62, Math.max(0, level));
+        pixels[index] = opacity === 9
+          ? 1 + Math.round(shade)
+          : 64 + (opacity - 1) * 8 + Math.round(shade * 7 / 62);
       }
-      parts.push(control, descriptor, gifLzw(pixels, dictionary));
+      parts.push(control, descriptor, gifLzw(pixels, dictionary, minimumBits));
     },
     finish() {
       return new Blob([...parts, bytes(0x3b)], { type: "image/gif" });
