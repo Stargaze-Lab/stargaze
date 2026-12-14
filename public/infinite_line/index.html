@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Infinite Line Lab — Stargaze</title><link rel="icon" href="logo.svg"><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><img src="logo.svg" width="38" alt=""><b>STARGAZE</b><i></i><h1>Infinite Line Lab</h1><div class="push"></div><button id="reset" class="plain" title="Restaurar parâmetros" data-icon="reset"><span>Redefinir</span></button><button class="primary" id="exp" data-icon="download">Exportar</button></header>
+<main>
+<article>
+<section id="stage" class="dots">
+<canvas id="screen" width="1500" height="1500"></canvas>
+<div class="overlay"><small><em></em>PRÉVIA</small><div class="push"></div><button id="grid" aria-pressed="true" title="Grade de pontos" data-icon="grid"></button><button id="full" title="Ampliar prévia" data-icon="full"></button></div>
+<div class="corners"></div>
+<footer><button id="prev" title="Forma anterior" data-icon="prev"></button><button id="play" title="Reproduzir ou pausar"></button><button id="next" title="Próxima forma" data-icon="next"></button><input type="range" id="seek" aria-label="Posição no loop" min="0" max="1" step=".0001"><time></time><button id="loop" title="Repetir" aria-pressed="true" data-icon="loop"></button></footer>
+</section>
+<section class="seq"><div class="row"><h2>Sequência <sup id="count"></sup></h2><div class="push"></div><button id="left" title="Mover para esquerda" data-icon="left"></button><button id="right" title="Mover para direita" data-icon="right"></button><button id="trash" title="Remover forma" data-icon="trash"></button></div><div id="strip"></div></section>
+</article>
+<aside>
+<section><h2 data-icon="pen">Traço</h2>
+<div class="row colors"><label><input type="color" id="ink" value="#b3b0fd">Linha</label><label><input type="color" id="bg" value="#070619">Fundo</label></div>
+<div id="stroke"></div></section>
+<section><h2 data-icon="curve">Animação</h2><div id="motion"></div>
+<label class="row">Curva<select id="ease"><option>Ease in-out</option><option>Ease in</option><option>Ease out</option><option>Linear</option><option>Suave</option><option>Elástica</option></select></label>
+</section>
+<section><h2 data-icon="wave">Distorção</h2><div id="fx"></div></section>
+</aside></main>
+<input id="upload" type="file" multiple accept=".svg" hidden>
+<dialog><h2>Exportar loop<button class="push" id="close" data-icon="close" title="Fechar"></button></h2>
+<label class="row">Formato<select id="format"><option>SVG animado</option><option>Vídeo WebM</option></select></label>
+<label class="row">Dimensões<select id="size"><option>512</option><option selected>1080</option><option>1440</option></select></label>
+<label class="row">Quadros/s<select id="fps"><option>24</option><option selected>30</option><option>60</option></select></label>
+<label><input type="checkbox" id="alpha">Fundo transparente</label><p id="info"></p><button id="save" class="primary" data-icon="download">Baixar</button></dialog>
+<div id="msg" hidden role="status"></div>
+<script src="examples.js"></script><script src="app.js"></script></body></html>
